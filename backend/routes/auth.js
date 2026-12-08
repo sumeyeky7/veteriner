@@ -10,7 +10,12 @@ const { check, clean, httpError } = require('../utils');
 // Kaba kuvvet saldırılarına karşı: 5 hatalı denemeden sonra 5 dakika kilit
 const MAX_ATTEMPTS = 5;
 const LOCK_MS = 5 * 60 * 1000;
-const attempts = new Map(); // kullanıcıAdı -> { count, until }
+const attempts = new Map(); // kullanıcıAdı -> { count, until, expires }
+
+// Süresi dolan kayıtlar silinir; böylece sayaç bellekte süresiz büyümez
+function purgeExpired(now = Date.now()) {
+  for (const [name, a] of attempts) if (a.expires <= now) attempts.delete(name);
+}
 
 const publicUser = (u) => ({ id: u.id, username: u.username, full_name: u.full_name, role: u.role });
 
@@ -19,6 +24,7 @@ router.post('/login', (req, res) => {
   const password = req.body?.password;
   check(username && password, 'Kullanıcı adı ve şifre zorunludur.');
 
+  purgeExpired();
   const info = attempts.get(username);
   if (info?.until && info.until > Date.now()) {
     const min = Math.ceil((info.until - Date.now()) / 60000);
@@ -27,12 +33,13 @@ router.post('/login', (req, res) => {
 
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
   if (!user || !bcrypt.compareSync(String(password), user.password_hash)) {
-    const count = (info?.until && info.until <= Date.now() ? 0 : info?.count || 0) + 1;
+    const count = (info?.count || 0) + 1;
+    const expires = Date.now() + LOCK_MS;
     if (count >= MAX_ATTEMPTS) {
-      attempts.set(username, { count: 0, until: Date.now() + LOCK_MS });
+      attempts.set(username, { count: 0, until: expires, expires });
       throw httpError(429, 'Çok fazla hatalı deneme yapıldı. Hesap 5 dakika süreyle kilitlendi.');
     }
-    attempts.set(username, { count, until: null });
+    attempts.set(username, { count, until: null, expires });
     throw httpError(401, `Kullanıcı adı veya şifre hatalı. Kalan deneme hakkı: ${MAX_ATTEMPTS - count}`);
   }
 

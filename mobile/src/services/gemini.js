@@ -4,6 +4,26 @@ import { getApiKey, getModel } from './settings';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
+const TIMEOUT_MS = 30000;
+
+/** İstek gönderip JSON yanıtı okur; 30 saniyede bitmezse iptal eder. */
+async function request(url, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    const data = await res.json().catch(() => null);
+    if (controller.signal.aborted) throw new Error('timeout');
+    return { res, data };
+  } catch {
+    throw new Error(controller.signal.aborted
+      ? 'Gemini 30 saniye içinde yanıt vermedi. İnternet bağlantınızı kontrol edip tekrar deneyin.'
+      : 'İnternet bağlantısı yok veya Gemini sunucusuna ulaşılamadı.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Hata yanıtlarını anlaşılır Türkçe mesajlara çevirir. */
 function explainError(status, data) {
   const msg = data?.error?.message || '';
@@ -25,22 +45,17 @@ export async function askGemini({ system, history }) {
   if (!apiKey) throw new Error('Gemini API anahtarı girilmemiş. Lütfen Ayarlar ekranından ekleyin.');
   const model = await getModel();
 
-  let res;
-  try {
-    res = await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: history.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })),
-        generationConfig: { temperature: 0.6 },
-      }),
-    });
-  } catch {
-    throw new Error('İnternet bağlantısı yok veya Gemini sunucusuna ulaşılamadı.');
-  }
-
-  const data = await res.json().catch(() => null);
+  const { res, data } = await request(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      // Ekrandaki hata balonları konuşma geçmişi olarak gönderilmez
+      contents: history.filter((m) => m.role !== 'error')
+        .map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })),
+      generationConfig: { temperature: 0.6 },
+    }),
+  });
   if (!res.ok) throw new Error(explainError(res.status, data));
 
   const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join('');
@@ -55,13 +70,7 @@ export async function askGemini({ system, history }) {
 export async function listModels(apiKeyOverride) {
   const apiKey = apiKeyOverride || (await getApiKey());
   if (!apiKey) throw new Error('Önce API anahtarını girin.');
-  let res;
-  try {
-    res = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': apiKey } });
-  } catch {
-    throw new Error('İnternet bağlantısı yok veya Gemini sunucusuna ulaşılamadı.');
-  }
-  const data = await res.json().catch(() => null);
+  const { res, data } = await request(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': apiKey } });
   if (!res.ok) throw new Error(explainError(res.status, data));
   return (data?.models || [])
     .filter((m) => m.supportedGenerationMethods?.includes('generateContent') && /gemini/i.test(m.name))

@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "vetcare",
-      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeExecutable": "node",
       "runtimeArgs": ["backend/server.js"],
       "port": 5000
     }

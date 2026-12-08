@@ -1,7 +1,7 @@
 // Yapay zekâ asistanı (Google Gemini): sohbet, hasta bağlamı ve hazır sorular.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, FlatList, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
+  View, Text, FlatList, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Alert,
 } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from '@react-navigation/native';
@@ -34,7 +34,9 @@ export default function AssistantScreen({ route, navigation }) {
   // Ekran her açıldığında: API anahtarı var mı, hayvan listesi güncel mi?
   useFocusEffect(useCallback(() => {
     getApiKey().then((k) => setHasKey(!!k));
-    db.getAllAsync('SELECT id, name, species FROM animals ORDER BY name').then(setAnimals);
+    db.getAllAsync('SELECT id, name, species FROM animals ORDER BY name')
+      .then(setAnimals)
+      .catch(() => Alert.alert('Hata', 'Hayvan listesi yüklenemedi.'));
   }, [db]));
 
   // Hayvan detay sayfasından "Asistana Sor" ile gelindiyse o hastayı seç

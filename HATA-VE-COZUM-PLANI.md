@@ -1,7 +1,7 @@
 # VetCare — Hata Analizi ve Çözüm Planı
 
 > Hazırlanma tarihi: 08.12.2026
-> Durum: **Plan aşamasında.** Henüz hiçbir kod değiştirilmedi.
+> Durum: **Kod düzeltmeleri uygulandı.** Telefonda Expo Go ile açma testi henüz yapılmadı. Ayrıntı: [Bölüm 4](#4-uygulanan-düzeltmeler-08122026).
 
 ---
 
@@ -88,3 +88,24 @@ Sağlam bulunan kısımlar: veritabanı tabloları ve ilişkileri (FOREIGN KEY),
 | 7 | Son kontrol: `npx expo export` ve `npx expo-doctor` ile yeniden test etmek, uygulamayı telefonda Expo Go ile açmak. | Tümü |
 
 > Not: GitHub kurulumu ve yükleme (G1) ayrı bir sohbette yapılıyor. Bu plan onun dışında tutuldu.
+
+---
+
+## 4. Uygulanan düzeltmeler (08.12.2026)
+
+| Madde | Yapılan |
+|---|---|
+| M1 | Gemini isteklerine (sohbet ve model listesi) 30 saniyelik zaman aşımı ve anlaşılır hata mesajı eklendi. |
+| M2 | Asistan ekranındaki hayvan listesi sorgusu hata verirse uyarı gösteriliyor. |
+| M3 | `mobile/AGENTS.md` içindeki Expo Router talimatı React Navigation ile değiştirildi. |
+| B1 | Ana `README.md` (Bölüm 4) varsayılan girişi ve şifre değiştirme notunu zaten içeriyor; değişiklik gerekmedi. |
+| B2 | Hatalı giriş sayacında süresi dolan kayıtlar siliniyor. 5 dakika boyunca yeni hatalı deneme olmazsa sayaç sıfırlanır. |
+| Bölüm 1 | `mobile/README.md` dosyasına bağlantı sorunu ipuçları eklendi. |
+| Ek | Ekrandaki hata mesajları artık Gemini'ye konuşma geçmişi olarak gönderilmiyor. |
+| Ek | `.claude/launch.json`, Node'u sabit kurulum yolu yerine `PATH` üzerinden çağırıyor. |
+
+**Doğrulama:** API testi 34/34, `expo-doctor` 20/20, Android paketleme başarılı, web arayüzünün sayfaları hatasız açıldı. Gemini zaman aşımı sahte `fetch` ile denendi (gerçek API anahtarı kullanılmadı).
+
+**Kalan:** Uygulamayı telefonda Expo Go ile açmak (Bölüm 1.3).
+
+**Bağlantı ek testi:** SDK 58'de `npx expo start --tunnel` Expo hesabı istiyor. `npx expo start --tunnel ngrok` ile paketin tamamı tunnel üzerinden iki kez indirildi (yaklaşık 55 sn). `mobile/README.md` güncellendi.
